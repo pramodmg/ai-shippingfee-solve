@@ -6,6 +6,7 @@ Solves: Hidden shipping fees that inflate checkout cost by 30-50%
 from flask import Flask, render_template_string, request, jsonify
 from flask_cors import CORS
 import math
+import os
 
 app = Flask(__name__)
 CORS(app)
@@ -21,6 +22,10 @@ ZIP_COORDINATES = {
 PLATFORM_FEE_PERCENT = 10
 TAX_RATE = 0.08875
 HANDLING_FEE = 2.00
+
+
+def clamp(value, low, high):
+    return max(low, min(value, high))
 
 def get_distance_from_zip(zip_code):
     if zip_code in ZIP_COORDINATES:
@@ -67,13 +72,87 @@ def get_warning(fee_percentage):
     else:
         return "✅ Acceptable fee level"
 
+
+def get_risk_level(probability):
+    if probability >= 0.65:
+        return "critical"
+    if probability >= 0.45:
+        return "high"
+    if probability >= 0.25:
+        return "medium"
+    return "low"
+
+
+def build_recommendations(costs, risk_level, probability):
+    recommendations = []
+
+    if costs["shipping_cost"] >= 10:
+        recommendations.append("Offer economy shipping at 20-30% lower shipping price")
+
+    if costs["fee_percentage"] >= 40:
+        recommendations.append("Show a fee transparency badge on product page before checkout")
+
+    if costs["total_cost"] >= 50:
+        gap = round(max(0, 75 - costs["product_price"]), 2)
+        recommendations.append(
+            f"Show free-shipping threshold prompt: add ${gap} more to unlock free shipping"
+        )
+
+    if risk_level in ("high", "critical"):
+        recommendations.append("Trigger coupon popup (5-10%) to prevent checkout abandonment")
+
+    if probability < 0.25:
+        recommendations.append("No urgent intervention needed; continue with normal checkout flow")
+
+    return recommendations
+
+
+def predict_abandonment_risk(costs, distance_km, zone, product_price):
+    """
+    Phase 2 lightweight model: heuristic score that approximates checkout abandonment risk
+    without requiring heavy ML dependencies.
+    """
+    fee_ratio = costs["fee_percentage"] / 100.0
+    shipping_ratio = costs["shipping_cost"] / max(product_price, 0.01)
+    distance_factor = min(distance_km / 3000.0, 1.0) * 0.15
+
+    # Budget orders are more sensitive to fees.
+    price_sensitivity_factor = 0.10 if product_price < 25 else (0.05 if product_price < 50 else 0.0)
+
+    score = (
+        0.08
+        + (fee_ratio * 0.55)
+        + (shipping_ratio * 0.20)
+        + distance_factor
+        + price_sensitivity_factor
+    )
+
+    if zone == "Long Distance":
+        score += 0.05
+
+    probability = round(clamp(score, 0.01, 0.95), 2)
+    risk_level = get_risk_level(probability)
+
+    return {
+        "model": "heuristic-v1",
+        "abandonment_probability": probability,
+        "abandonment_percent": round(probability * 100, 1),
+        "risk_level": risk_level,
+        "top_drivers": [
+            f"fee_percentage={costs['fee_percentage']}%",
+            f"shipping_to_price_ratio={round(shipping_ratio, 2)}",
+            f"distance_km={round(distance_km, 1)}",
+        ],
+        "recommendations": build_recommendations(costs, risk_level, probability),
+    }
+
 @app.route("/", methods=["GET"])
 def index():
     return render_template_string(HTML_TEMPLATE)
 
 @app.route("/api/health", methods=["GET"])
 def health():
-    return jsonify({"status": "✅ Server is running!", "version": "Phase 1 Simple"})
+    return jsonify({"status": "✅ Server is running!", "version": "Phase 2 Simple"})
 
 @app.route("/api/calculate", methods=["POST"])
 def calculate():
@@ -93,9 +172,39 @@ def calculate():
         costs["distance_km"] = round(distance, 1)
         costs["zip_code"] = zip_code
         costs["warning"] = get_warning(costs["fee_percentage"])
+        costs["phase2_prediction"] = predict_abandonment_risk(costs, distance, zone, product_price)
         
         return jsonify(costs)
     
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.route("/api/predict", methods=["POST"])
+def predict():
+    try:
+        data = request.json
+        zip_code = str(data.get("zip_code", "10001"))
+        product_price = float(data.get("product_price", 29.99))
+
+        if product_price <= 0:
+            return jsonify({"error": "Product price must be positive"}), 400
+
+        distance = get_distance_from_zip(zip_code)
+        shipping_cost, zone = get_shipping_cost(distance)
+        costs = calculate_costs(product_price, shipping_cost)
+
+        prediction = predict_abandonment_risk(costs, distance, zone, product_price)
+
+        return jsonify(
+            {
+                "zip_code": zip_code,
+                "zone": zone,
+                "distance_km": round(distance, 1),
+                "cost_breakdown": costs,
+                "prediction": prediction,
+            }
+        )
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
@@ -214,6 +323,52 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         .warning.high { background: #fff3e0; color: #f57c00; border-left: 4px solid #f57c00; }
         .warning.caution { background: #fff9e6; color: #fbc02d; border-left: 4px solid #fbc02d; }
         .warning.success { background: #e8f5e9; color: #388e3c; border-left: 4px solid #388e3c; }
+        .phase2 {
+            margin-top: 18px;
+            padding: 14px;
+            border-radius: 8px;
+            background: #f8f9ff;
+            border: 1px solid #dfe3ff;
+        }
+        .phase2 h3 {
+            color: #2f3a8f;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+        .phase2-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+        .risk-badge {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        .risk-low { background: #e8f5e9; color: #2e7d32; }
+        .risk-medium { background: #fff8e1; color: #b28704; }
+        .risk-high { background: #fff3e0; color: #ef6c00; }
+        .risk-critical { background: #ffebee; color: #c62828; }
+        .phase2-list-title {
+            margin-top: 10px;
+            margin-bottom: 5px;
+            color: #495057;
+            font-size: 12px;
+            font-weight: 700;
+        }
+        .phase2-list {
+            margin-left: 18px;
+            color: #4a4a4a;
+            font-size: 12px;
+            line-height: 1.4;
+        }
         .loading { display: none; text-align: center; color: #667eea; font-weight: 600; margin-top: 10px; }
         .error { background: #ffe6e6; color: #d32f2f; padding: 12px; border-radius: 6px; margin-top: 15px; display: none; font-size: 13px; }
     </style>
@@ -271,6 +426,24 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 <span>$<span id="totalResult">0.00</span></span>
             </div>
             <div class="warning" id="warning"></div>
+
+            <div class="phase2" id="phase2Panel">
+                <h3>Phase 2: Checkout Abandonment Risk</h3>
+                <div class="phase2-row">
+                    <span>Risk Level</span>
+                    <span id="riskLevelBadge" class="risk-badge risk-low">LOW</span>
+                </div>
+                <div class="phase2-row">
+                    <span>Abandonment Probability</span>
+                    <span><strong id="abandonmentPercent">0.0%</strong></span>
+                </div>
+
+                <div class="phase2-list-title">Top Drivers</div>
+                <ul class="phase2-list" id="topDrivers"></ul>
+
+                <div class="phase2-list-title">Recommended Actions</div>
+                <ul class="phase2-list" id="recommendations"></ul>
+            </div>
         </div>
     </div>
     
@@ -300,6 +473,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 if (!response.ok) throw new Error("API Error");
                 
                 const data = await response.json();
+                const prediction = data.phase2_prediction || null;
                 
                 document.getElementById("productPriceResult").textContent = data.product_price.toFixed(2);
                 document.getElementById("shippingResult").textContent = data.shipping_cost.toFixed(2);
@@ -313,6 +487,31 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 else if (data.fee_percentage > 40) warningEl.className = "warning high";
                 else if (data.fee_percentage > 30) warningEl.className = "warning caution";
                 else warningEl.className = "warning success";
+
+                if (prediction) {
+                    const riskLevel = String(prediction.risk_level || "low").toLowerCase();
+                    const riskBadge = document.getElementById("riskLevelBadge");
+                    riskBadge.textContent = riskLevel.toUpperCase();
+                    riskBadge.className = `risk-badge risk-${riskLevel}`;
+
+                    document.getElementById("abandonmentPercent").textContent = `${(prediction.abandonment_percent || 0).toFixed(1)}%`;
+
+                    const driversEl = document.getElementById("topDrivers");
+                    driversEl.innerHTML = "";
+                    (prediction.top_drivers || []).forEach((driver) => {
+                        const li = document.createElement("li");
+                        li.textContent = driver;
+                        driversEl.appendChild(li);
+                    });
+
+                    const recsEl = document.getElementById("recommendations");
+                    recsEl.innerHTML = "";
+                    (prediction.recommendations || []).forEach((rec) => {
+                        const li = document.createElement("li");
+                        li.textContent = rec;
+                        recsEl.appendChild(li);
+                    });
+                }
                 
                 result.classList.add("show");
             } catch (err) {
@@ -330,12 +529,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 """
 
 if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "9000"))
+    base_url = f"http://127.0.0.1:{port}"
+
     print("\n" + "="*60)
-    print("🚀 SHIPPING CALCULATOR - Phase 1 Simple Edition")
+    print("🚀 SHIPPING CALCULATOR - Phase 2 Simple Edition")
     print("="*60)
-    print("\n📍 Server running at: http://127.0.0.1:9000")
-    print("\n🌐 Open your browser: http://127.0.0.1:9000")
-    print("\n📊 API Test: curl http://127.0.0.1:9000/api/health")
+    print(f"\n📍 Server running at: {base_url}")
+    print(f"\n🌐 Open your browser: {base_url}")
+    print(f"\n📊 API Test: curl {base_url}/api/health")
     print("\n" + "="*60 + "\n")
-    
-    app.run(debug=False, host='0.0.0.0', port=9000)
+
+    app.run(debug=False, host='0.0.0.0', port=port)

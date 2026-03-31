@@ -2,7 +2,7 @@
 
 ## User Journey
 
-```
+```text
 ┌─────────────────────────────────────────────────────────────┐
 │                    CUSTOMER JOURNEY                         │
 └─────────────────────────────────────────────────────────────┘
@@ -43,7 +43,7 @@
 
 ## System Architecture
 
-```
+```text
 ┌────────────────────────────────────────────────────────────────┐
 │                         FRONTEND                                │
 │                   React Calculator                              │
@@ -80,7 +80,7 @@
 
 ## Shipping Calculation Flow
 
-```
+```text
 USER INPUT
 ├─ Product Price: $99.99
 ├─ Category: electronics
@@ -129,7 +129,7 @@ JSON RESPONSE to Frontend
 
 ## Fee Breakdown Component
 
-```
+```text
 COST BREAKDOWN
 ┌─────────────────────────────────┐
 │ Product Price      $99.99  (75%) │
@@ -156,7 +156,7 @@ WARNINGS
 
 ## ML Prediction Flow (Phase 2)
 
-```
+```text
 CUSTOMER DATA
 ├─ Product: $99.99 electronics
 ├─ Distance: 559 km
@@ -191,7 +191,7 @@ RECOMMENDATIONS to User
 
 ## Data Flow
 
-```
+```text
 USER
   │ Input (product, location)
   ▼
@@ -227,7 +227,7 @@ USER SEES
 
 ## Warning System
 
-```
+```text
 HIGH SHIPPING DETECTION
 
 Input Analysis:
@@ -259,7 +259,7 @@ Output:
 
 ## Revenue Impact (Potential)
 
-```
+```text
 Current State (Without Solution):
 ├─ Cart abandonment rate: 45%
 ├─ Avg cart value: $100
@@ -283,7 +283,7 @@ Key Success Factors:
 
 ## Technology Stack
 
-```
+```text
 FRONTEND        BACKEND           DATA
 ┌───────────┐   ┌──────────────┐  ┌──────────┐
 │ React 18  │   │ Python 3.8+  │  │ CSV      │
@@ -301,7 +301,7 @@ FRONTEND        BACKEND           DATA
 
 ## Deployment Architecture
 
-```
+```text
 DEVELOPMENT
 ├─ localhost:5000 (Backend API)
 ├─ localhost:3000 (Frontend React)
@@ -324,7 +324,7 @@ PRODUCTION (Phase 3)
 
 ## Success Metrics Dashboard (Phase 2)
 
-```
+```text
 KEY METRICS
 ┌──────────────────────────────────┐
 │ Cart Completion Rate:      ▓▓▓ 72% │
