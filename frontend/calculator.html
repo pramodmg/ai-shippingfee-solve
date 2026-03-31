@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shipping Cost Calculator - Transparency Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+
+        @media (max-width: 768px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .card h2 {
+            font-size: 1.5em;
+            margin-bottom: 25px;
+            color: #333;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 15px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        /* Results Section */
+        .results {
+            display: none;
+        }
+
+        .results.show {
+            display: block;
+        }
+
+        .cost-breakdown {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .cost-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .cost-item:last-child {
+            border-bottom: none;
+        }
+
+        .cost-item label {
+            margin: 0;
+            font-weight: 500;
+            color: #666;
+        }
+
+        .cost-item .value {
+            font-weight: 600;
+            font-size: 1.1em;
+            color: #333;
+        }
+
+        .total-cost {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 8px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .total-cost .label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .total-cost .amount {
+            font-size: 2.5em;
+            font-weight: 700;
+        }
+
+        /* Risk Assessment */
+        .risk-assessment {
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 5px solid #e0e0e0;
+        }
+
+        .risk-assessment.low {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+
+        .risk-assessment.moderate {
+            background: #fff3cd;
+            border-left-color: #ffc107;
+        }
+
+        .risk-assessment.high {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+        }
+
+        .risk-assessment.critical {
+            background: #f5c6cb;
+            border-left-color: #721c24;
+        }
+
+        .risk-label {
+            font-weight: 700;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .fee-impact {
+            font-size: 0.95em;
+            opacity: 0.8;
+            margin-bottom: 12px;
+        }
+
+        .affordability-score {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin: 15px 0;
+        }
+
+        .score-circle {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-weight: 700;
+            color: white;
+            color: #333;
+        }
+
+        .score-circle.low {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .score-circle.moderate {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .score-circle.high {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .score-text {
+            flex: 1;
+        }
+
+        .score-text .score-value {
+            font-size: 1.5em;
+            font-weight: 700;
+        }
+
+        .score-text .score-message {
+            font-size: 0.95em;
+            opacity: 0.8;
+        }
+
+        .warnings {
+            margin-top: 15px;
+        }
+
+        .warning-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            font-size: 0.95em;
+            line-height: 1.5;
+        }
+
+        .recommendation {
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 6px;
+            margin-top: 15px;
+            font-style: italic;
+            font-weight: 500;
+        }
+
+        .breakdown-chart {
+            margin-top: 20px;
+        }
+
+        .chart-bar {
+            display: flex;
+            gap: 3px;
+            height: 30px;
+            border-radius: 4px;
+            overflow: hidden;
+            background: #e0e0e0;
+        }
+
+        .bar-segment {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 0.8em;
+        }
+
+        .bar-product {
+            background: #667eea;
+        }
+
+        .bar-shipping {
+            background: #f59e0b;
+        }
+
+        .bar-handling {
+            background: #ef4444;
+        }
+
+        .bar-platform {
+            background: #8b5cf6;
+        }
+
+        .bar-tax {
+            background: #10b981;
+        }
+
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+            font-size: 0.9em;
+        }
+
+        .legend-item {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 2px;
+        }
+
+        .error {
+            color: #dc3545;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>📦 Shipping Cost Calculator</h1>
+            <p>See your true total cost BEFORE checkout</p>
+        </header>
+
+        <main>
+            <!-- Input Form -->
+            <div class="card">
+                <h2>Product Details</h2>
+
+                <div class="form-group">
+                    <label for="productName">Product Name</label>
+                    <input type="text" id="productName" value="Wireless Headphones" placeholder="Enter product name">
+                </div>
+
+                <div class="form-group">
+                    <label for="productPrice">Product Price ($)</label>
+                    <input type="number" id="productPrice" value="79.99" step="0.01" min="0" placeholder="0.00">
+                </div>
+
+                <div class="form-group">
+                    <label for="weight">Weight (lbs)</label>
+                    <input type="number" id="weight" value="0.5" step="0.1" min="0" placeholder="0.0">
+                </div>
+
+                <div class="form-group">
+                    <label for="length">Length (inches)</label>
+                    <input type="number" id="length" value="6" step="0.1" min="0" placeholder="0.0">
+                </div>
+
+                <div class="form-group">
+                    <label for="width">Width (inches)</label>
+                    <input type="number" id="width" value="4" step="0.1" min="0" placeholder="0.0">
+                </div>
+
+                <div class="form-group">
+                    <label for="height">Height (inches)</label>
+                    <input type="number" id="height" value="2" step="0.1" min="0" placeholder="0.0">
+                </div>
+
+                <h2 style="margin-top: 30px;">Shipping Address</h2>
+
+                <div class="form-group">
+                    <label for="destZip">Destination ZIP Code</label>
+                    <input type="text" id="destZip" value="90210" placeholder="90210">
+                    <div class="error" id="zipError"></div>
+                </div>
+
+                <div class="form-group">
+                    <label for="destState">State</label>
+                    <input type="text" id="destState" value="CA" placeholder="CA">
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="isResidential" checked> Residential Address
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="isFragile"> Fragile/Breakable Item
+                    </label>
+                </div>
+
+                <button onclick="calculateCosts()">Calculate Total Cost</button>
+            </div>
+
+            <!-- Results Display -->
+            <div class="card results" id="results">
+                <h2>Cost Breakdown</h2>
+
+                <div class="cost-breakdown">
+                    <div class="cost-item">
+                        <label>Product Price</label>
+                        <span class="value" id="costProduct">$0.00</span>
+                    </div>
+                    <div class="cost-item">
+                        <label>Shipping Fee</label>
+                        <span class="value" id="costShipping">$0.00</span>
+                    </div>
+                    <div class="cost-item">
+                        <label>Handling Fee</label>
+                        <span class="value" id="costHandling">$0.00</span>
+                    </div>
+                    <div class="cost-item">
+                        <label>Platform Fee</label>
+                        <span class="value" id="costPlatform">$0.00</span>
+                    </div>
+                    <div class="cost-item">
+                        <label>Sales Tax</label>
+                        <span class="value" id="costTax">$0.00</span>
+                    </div>
+                </div>
+
+                <div class="total-cost">
+                    <div class="label">TOTAL COST AT CHECKOUT</div>
+                    <div class="amount" id="totalCost">$0.00</div>
+                </div>
+
+                <div id="riskAssessment"></div>
+
+                <div class="breakdown-chart">
+                    <div class="chart-bar" id="costChart"></div>
+                    <div class="legend" id="legend"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function calculateCosts() {
+            // Get input values
+            const productPrice = parseFloat(document.getElementById('productPrice').value);
+            const weight = parseFloat(document.getElementById('weight').value);
+            const length = parseFloat(document.getElementById('length').value);
+            const width = parseFloat(document.getElementById('width').value);
+            const height = parseFloat(document.getElementById('height').value);
+            const destZip = document.getElementById('destZip').value;
+            const isResidential = document.getElementById('isResidential').checked;
+            const isFragile = document.getElementById('isFragile').checked;
+
+            // Validation
+            if (productPrice <= 0) {
+                alert('Please enter a valid product price');
+                return;
+            }
+
+            if (!destZip || destZip.length < 5) {
+                document.getElementById('zipError').textContent = 'Please enter a valid ZIP code';
+                return;
+            }
+            document.getElementById('zipError').textContent = '';
+
+            // Calculate shipping
+            const shippingCost = calculateShipping(
+                weight, length, width, height, destZip, isResidential, isFragile
+            );
+            const handlingFee = 2.50;
+            const platformFee = productPrice * 0.05;
+            const tax = (productPrice + shippingCost) * 0.08;
+            const totalCost = productPrice + shippingCost + handlingFee + platformFee + tax;
+
+            // Display results
+            displayResults({
+                productPrice,
+                shippingCost,
+                handlingFee,
+                platformFee,
+                tax,
+                totalCost
+            });
+        }
+
+        function calculateShipping(weight, length, width, height, destZip, isResidential, isFragile) {
+            // Simplified shipping calculation
+
+            // Calculate dimensional weight
+            const cubicInches = length * width * height;
+            const dimWeight = cubicInches / 166;
+            const billableWeight = Math.max(weight, dimWeight);
+
+            // Base rates
+            const baseRates = {
+                LOCAL: 0.50,
+                REGIONAL: 0.75,
+                NATIONAL: 1.00
+            };
+
+            // Determine zone (simplified)
+            let zone = baseRates.NATIONAL;
+
+            // Calculate base shipping
+            let shippingCost = billableWeight * zone;
+
+            // Add surcharges
+            if (isResidential) shippingCost += 2.00;
+            if (isFragile) shippingCost += 3.00;
+            if (Math.max(length, width, height) > 36) shippingCost += 5.00;
+
+            return Math.round(shippingCost * 100) / 100;
+        }
+
+        function displayResults(costs) {
+            const feeImpact = ((costs.shippingCost + costs.handlingFee + costs.platformFee) / costs.productPrice) * 100;
+
+            // Determine risk level
+            let riskLevel = 'low';
+            if (feeImpact > 50) riskLevel = 'critical';
+            else if (feeImpact > 30) riskLevel = 'high';
+            else if (feeImpact > 15) riskLevel = 'moderate';
+
+            // Display costs
+            document.getElementById('costProduct').textContent = `$${costs.productPrice.toFixed(2)}`;
+            document.getElementById('costShipping').textContent = `$${costs.shippingCost.toFixed(2)}`;
+            document.getElementById('costHandling').textContent = `$${costs.handlingFee.toFixed(2)}`;
+            document.getElementById('costPlatform').textContent = `$${costs.platformFee.toFixed(2)}`;
+            document.getElementById('costTax').textContent = `$${costs.tax.toFixed(2)}`;
+            document.getElementById('totalCost').textContent = `$${costs.totalCost.toFixed(2)}`;
+
+            // Display risk assessment
+            const riskMessages = {
+                low: { level: 'LOW RISK', emoji: '✅', message: 'Fees are reasonable' },
+                moderate: { level: 'MODERATE RISK', emoji: '⚠️', message: 'Noticeable fee impact' },
+                high: { level: 'HIGH RISK', emoji: '🚨', message: 'Significant price increase' },
+                critical: { level: 'CRITICAL RISK', emoji: '🚨', message: 'Very high price increase, consider alternatives' }
+            };
+
+            const msg = riskMessages[riskLevel];
+            const riskHTML = `
+                <div class="risk-assessment ${riskLevel}">
+                    <div class="risk-label">${msg.emoji} ${msg.level}</div>
+                    <div class="fee-impact">Fee Impact: ${feeImpact.toFixed(1)}% of product price</div>
+                    <div class="affordability-score">
+                        <div class="score-circle ${riskLevel}">
+                            <span class="score-value">${(100 - Math.min(100, feeImpact)).toFixed(0)}</span>
+                            <span class="score-message">/ 100</span>
+                        </div>
+                        <div class="score-text">
+                            <div class="score-message">${msg.message}</div>
+                        </div>
+                    </div>
+                    ${feeImpact > 30 ? `<div class="recommendation">💡 Consider slower shipping or alternative products for better value</div>` : ''}
+                </div>
+            `;
+            document.getElementById('riskAssessment').innerHTML = riskHTML;
+
+            // Display chart
+            const segments = [
+                { label: 'Product', value: costs.productPrice, color: 'bar-product' },
+                { label: 'Shipping', value: costs.shippingCost, color: 'bar-shipping' },
+                { label: 'Handling', value: costs.handlingFee, color: 'bar-handling' },
+                { label: 'Platform', value: costs.platformFee, color: 'bar-platform' },
+                { label: 'Tax', value: costs.tax, color: 'bar-tax' }
+            ];
+
+            const total = costs.totalCost;
+            let chartHTML = '';
+            let legendHTML = '';
+
+            segments.forEach(segment => {
+                const percent = (segment.value / total) * 100;
+                if (percent > 0) {
+                    chartHTML += `<div class="bar-segment ${segment.color}" style="flex: ${percent}; min-width: 10px;">${percent > 5 ? percent.toFixed(0) + '%' : ''}</div>`;
+                    legendHTML += `<div class="legend-item"><div class="legend-color ${segment.color}"></div><span>${segment.label}: $${segment.value.toFixed(2)}</span></div>`;
+                }
+            });
+
+            document.getElementById('costChart').innerHTML = chartHTML;
+            document.getElementById('legend').innerHTML = legendHTML;
+
+            // Show results
+            document.getElementById('results').classList.add('show');
+        }
+    </script>
+</body>
+
+</html>
